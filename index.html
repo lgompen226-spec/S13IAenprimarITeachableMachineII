@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sesión 13 — Teachable Machine II: ¿por qué se equivoca? | IA en primarIA</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --dark-blue: #0d2244;
+  --medium-blue: #1a3a6e;
+  --blue: #2563c0;
+  --amber: #f59e0b;
+  --amber-light: #fef3c7;
+  --amber-dark: #d97706;
+  --green: #22c55e;
+  --red: #ef4444;
+  --light-bg: #f0f4f8;
+  --white: #ffffff;
+  --gray-100: #f3f4f6;
+  --gray-300: #d1d5db;
+  --gray-500: #6b7280;
+  --gray-700: #374151;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: 'Nunito', sans-serif;
+  background: var(--dark-blue);
+  color: var(--gray-700);
+  overflow: hidden;
+  height: 100vh;
+  width: 100vw;
+}
+h1, h2, h3, .phase-title { font-family: 'Baloo 2', cursive; }
+
+/* ── SCREENS ── */
+.screen {
+  display: none;
+  flex-direction: column;
+  height: 100vh;
+  width: 100vw;
+  position: absolute;
+  top: 0; left: 0;
+}
+.screen.active { display: flex; }
+
+/* ── TOP NAV BAR ── */
+.top-bar {
+  background: var(--dark-blue);
+  color: var(--white);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 20px;
+  min-height: 48px;
+  flex-shrink: 0;
+}
+.top-bar .brand {
+  font-family: 'Baloo 2', cursive;
+  font-size: 1rem;
+  font-weight: 700;
+  opacity: 0.9;
+}
+.top-bar .session-badge {
+  background: var(--amber);
+  color: var(--dark-blue);
+  padding: 3px 14px;
+  border-radius: 20px;
+  font-family: 'Baloo 2', cursive;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+/* ── PHASE TABS ── */
+.phase-tabs {
+  display: flex;
+  background: var(--medium-blue);
+  flex-shrink: 0;
+}
+.phase-tabs button {
+  flex: 1;
+  padding: 8px 4px;
+  background: transparent;
+  border: none;
+  color: rgba(255,255,255,0.6);
+  font-family: 'Nunito', sans-serif;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  border-bottom: 3px solid transparent;
+}
+.phase-tabs button:hover { color: rgba(255,255,255,0.9); }
+.phase-tabs button.active-tab {
+  color: var(--amber);
+  border-bottom-color: var(--amber);
+  background: rgba(255,255,255,0.05);
+}
+
+/* ── ALERT BAR ── */
+.alert-bar {
+  background: var(--red);
+  color: var(--white);
+  text-align: center;
+  padding: 6px 16px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  flex-shrink: 0;
+  display: none;
+}
+.alert-bar.visible { display: block; }
+
+/* ── CONTENT ── */
+.content {
+  flex: 1;
+  overflow-y: auto;
+  background: var(--light-bg);
+  padding: 24px 32px;
+}
+
+/* ── TIMER ── */
+.timer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: var(--white);
+  border: 2px solid var(--amber);
+  border-radius: 12px;
+  padding: 8px 20px;
+  margin-bottom: 20px;
+  max-width: 360px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.timer-bar .timer-label {
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--gray-500);
+}
+.timer-bar .timer-display {
+  font-family: 'Baloo 2', cursive;
+  font-size: 1.8rem;
+  font-weight: 800;
+  color: var(--dark-blue);
+  min-width: 80px;
+  text-align: center;
+}
+.timer-bar .timer-display.warning { color: var(--amber-dark); }
+.timer-bar .timer-display.danger { color: var(--red); animation: pulse 1s infinite; }
+@keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.5;} }
+.timer-btn {
+  background: var(--amber);
+  border: none;
+  color: var(--dark-blue);
+  font-family: 'Nunito', sans-serif;
+  font-weight: 800;
+  font-size: 0.8rem;
+  padding: 6px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.timer-btn:hover { background: var(--amber-dark); color: var(--white); }
+
+/* ── CARDS ── */
+.card {
+  background: var(--white);
+  border-radius: 16px;
+  padding: 24px;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+}
+.card-amber { border-left: 5px solid var(--amber); }
+.card-blue { border-left: 5px solid var(--blue); }
+.card-green { border-left: 5px solid var(--green); }
+.card-red { border-left: 5px solid var(--red); }
+
+.phase-title {
+  font-size: 1.6rem;
+  color: var(--dark-blue);
+  margin-bottom: 8px;
+}
+.phase-subtitle {
+  color: var(--gray-500);
+  font-size: 0.95rem;
+  margin-bottom: 16px;
+}
+
+/* ── TEACHER NOTE ── */
+.teacher-note {
+  background: linear-gradient(135deg, #fffbeb, #fef3c7);
+  border: 2px solid var(--amber);
+  border-radius: 12px;
+  padding: 14px 18px;
+  margin: 16px 0;
+  font-size: 0.85rem;
+}
+.teacher-note .tn-label {
+  font-weight: 800;
+  color: var(--amber-dark);
+  font-size: 0.8rem;
+  margin-bottom: 4px;
+}
+
+/* ── REVEALABLE ── */
+.revealable {
+  background: var(--gray-100);
+  border: 2px dashed var(--gray-300);
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin: 12px 0;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+.revealable:hover { border-color: var(--amber); background: var(--amber-light); }
+.revealable .reveal-prompt {
+  font-weight: 700;
+  color: var(--blue);
+  font-size: 0.95rem;
+}
+.revealable .reveal-content {
+  display: none;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--gray-300);
+  color: var(--gray-700);
+  line-height: 1.6;
+}
+.revealable.revealed .reveal-content { display: block; }
+.revealable.revealed { border-style: solid; border-color: var(--amber); background: var(--amber-light); }
+
+/* ── STEP LIST ── */
+.step-list { list-style: none; counter-reset: step; }
+.step-list li {
+  counter-increment: step;
+  padding: 12px 16px 12px 50px;
+  position: relative;
+  margin-bottom: 8px;
+  background: var(--white);
+  border-radius: 10px;
+  border: 1px solid var(--gray-300);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.step-list li::before {
+  content: counter(step);
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  width: 28px;
+  height: 28px;
+  background: var(--blue);
+  color: var(--white);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 0.85rem;
+}
+
+/* ── CAUSE CARDS ── */
+.cause-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin: 16px 0;
+}
+.cause-card {
+  border-radius: 14px;
+  padding: 18px 16px;
+  cursor: pointer;
+  transition: all 0.3s;
+  border: 2px solid transparent;
+}
+.cause-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+.cause-card.revealed-cause { border-color: var(--amber); }
+.cause-card .cause-num {
+  display: inline-block;
+  width: 28px; height: 28px;
+  background: var(--dark-blue);
+  color: var(--white);
+  border-radius: 50%;
+  text-align: center;
+  line-height: 28px;
+  font-weight: 800;
+  font-size: 0.85rem;
+  margin-right: 8px;
+}
+.cause-card .cause-title {
+  font-weight: 800;
+  color: var(--dark-blue);
+  display: inline;
+  font-size: 0.95rem;
+}
+.cause-card .cause-desc {
+  display: none;
+  margin-top: 8px;
+  font-size: 0.85rem;
+  color: var(--gray-700);
+  line-height: 1.5;
+}
+.cause-card.revealed-cause .cause-desc { display: block; }
+
+/* ── YOUTUBE BTN ── */
+.yt-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #ff0000;
+  color: var(--white);
+  padding: 10px 22px;
+  border-radius: 10px;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 0.95rem;
+  transition: background 0.2s;
+  margin: 8px 0;
+}
+.yt-btn:hover { background: #cc0000; }
+
+/* ── MOVIE CARD ── */
+.movie-card {
+  background: linear-gradient(135deg, var(--dark-blue), var(--medium-blue));
+  border-radius: 16px;
+  padding: 24px;
+  color: var(--white);
+  margin: 16px 0;
+}
+.movie-card h3 { color: var(--amber); margin-bottom: 8px; }
+.movie-card p { color: rgba(255,255,255,0.85); line-height: 1.6; font-size: 0.95rem; }
+
+/* ── PORTADA (HOME) ── */
+.portada {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: linear-gradient(160deg, var(--dark-blue) 0%, var(--medium-blue) 60%, var(--blue) 100%);
+  color: var(--white);
+}
+.portada-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  text-align: center;
+}
+.portada-emoji { font-size: 3.5rem; margin-bottom: 12px; }
+.portada-project {
+  font-size: 0.9rem;
+  opacity: 0.7;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.portada-title {
+  font-family: 'Baloo 2', cursive;
+  font-size: 2.4rem;
+  font-weight: 800;
+  color: var(--amber);
+  line-height: 1.2;
+  margin-bottom: 8px;
+}
+.portada-sub {
+  font-size: 1.1rem;
+  opacity: 0.85;
+  margin-bottom: 28px;
+  max-width: 600px;
+}
+.portada-phases {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+  width: 100%;
+  max-width: 750px;
+}
+.portada-phase-btn {
+  background: rgba(255,255,255,0.1);
+  border: 2px solid rgba(255,255,255,0.2);
+  border-radius: 12px;
+  padding: 14px 8px;
+  color: var(--white);
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: center;
+}
+.portada-phase-btn:hover {
+  background: rgba(255,255,255,0.2);
+  border-color: var(--amber);
+  transform: translateY(-2px);
+}
+.portada-phase-btn .pb-emoji { font-size: 1.6rem; display: block; margin-bottom: 4px; }
+.portada-phase-btn .pb-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  display: block;
+  opacity: 0.9;
+}
+.portada-phase-btn .pb-time {
+  font-size: 0.65rem;
+  opacity: 0.6;
+  display: block;
+  margin-top: 2px;
+}
+
+/* ── BOTTOM NAV ── */
+.bottom-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 20px;
+  background: var(--dark-blue);
+  flex-shrink: 0;
+}
+.bottom-nav button {
+  background: rgba(255,255,255,0.1);
+  border: 1px solid rgba(255,255,255,0.2);
+  color: var(--white);
+  padding: 6px 16px;
+  border-radius: 8px;
+  font-family: 'Nunito', sans-serif;
+  font-weight: 700;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.bottom-nav button:hover { background: var(--amber); color: var(--dark-blue); }
+
+/* ── FOOTER LICENSE ── */
+.license-footer {
+  text-align: center;
+  padding: 6px 16px;
+  background: var(--dark-blue);
+  color: rgba(255,255,255,0.4);
+  font-size: 0.6rem;
+  flex-shrink: 0;
+}
+
+/* ── MISC ── */
+.emoji-inline { font-size: 1.2em; vertical-align: middle; }
+.highlight { color: var(--amber-dark); font-weight: 700; }
+.text-blue { color: var(--blue); }
+.text-center { text-align: center; }
+.mb-8 { margin-bottom: 8px; }
+.mb-16 { margin-bottom: 16px; }
+.mt-16 { margin-top: 16px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+.connection-box {
+  background: linear-gradient(135deg, #e0f2fe, #dbeafe);
+  border-radius: 14px;
+  padding: 18px;
+  margin-bottom: 16px;
+  border: 1px solid #93c5fd;
+}
+.connection-box h3 {
+  font-family: 'Baloo 2', cursive;
+  color: var(--medium-blue);
+  font-size: 1rem;
+  margin-bottom: 6px;
+}
+.connection-box p { font-size: 0.9rem; line-height: 1.5; }
+
+.bridge-box {
+  background: linear-gradient(135deg, #fefce8, #fef9c3);
+  border: 2px solid var(--amber);
+  border-radius: 14px;
+  padding: 20px;
+  margin: 16px 0;
+}
+.bridge-box h3 {
+  font-family: 'Baloo 2', cursive;
+  color: var(--amber-dark);
+  font-size: 1.1rem;
+  margin-bottom: 6px;
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ PORTADA ═══════════════ -->
+<div class="screen active" id="home">
+  <div class="portada">
+    <div class="top-bar">
+      <span class="brand">IA en primarIA</span>
+      <span class="session-badge">Sesión 13 · T2</span>
+    </div>
+    <div class="portada-content">
+      <div class="portada-emoji">🔍🤖❓</div>
+      <div class="portada-project">CEIP San Fernando · Fuente del Rey · Dos Hermanas (Sevilla)</div>
+      <div class="portada-title">Teachable Machine II:<br>¿por qué se equivoca?</div>
+      <div class="portada-sub">Hoy vais a intentar engañar a vuestro modelo de IA y descubrir por qué comete errores. ¡A investigar!</div>
+      <div class="portada-phases">
+        <div class="portada-phase-btn" onclick="goTo('phase0')">
+          <span class="pb-emoji">🧠</span>
+          <span class="pb-label">Fase 0</span>
+          <span class="pb-time">Recordamos · 5 min</span>
+        </div>
+        <div class="portada-phase-btn" onclick="goTo('phase1')">
+          <span class="pb-emoji">🖥️</span>
+          <span class="pb-label">Fase 1</span>
+          <span class="pb-time">Pizarra · 12 min</span>
+        </div>
+        <div class="portada-phase-btn" onclick="goTo('phase2')">
+          <span class="pb-emoji">💻</span>
+          <span class="pb-label">Fase 2</span>
+          <span class="pb-time">Portátiles · 18 min</span>
+        </div>
+        <div class="portada-phase-btn" onclick="goTo('phase3')">
+          <span class="pb-emoji">🧩</span>
+          <span class="pb-label">Fase 3</span>
+          <span class="pb-time">Análisis · 10 min</span>
+        </div>
+        <div class="portada-phase-btn" onclick="goTo('phase4')">
+          <span class="pb-emoji">🎬</span>
+          <span class="pb-label">Fase 4</span>
+          <span class="pb-time">Cierre · 5 min</span>
+        </div>
+      </div>
+    </div>
+    <div class="license-footer">
+      © Luis Gómez Peñalver · CEIP San Fernando, Fuente del Rey, Dos Hermanas (Sevilla) · 2026 · Proyecto IA en primarIA · CC BY-NC-SA 4.0
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ FASE 0 ═══════════════ -->
+<div class="screen" id="phase0">
+  <div class="top-bar">
+    <span class="brand">IA en primarIA</span>
+    <span class="session-badge">Sesión 13</span>
+  </div>
+  <div class="phase-tabs">
+    <button onclick="goTo('home')">🏠 Inicio</button>
+    <button class="active-tab">Fase 0</button>
+    <button onclick="goTo('phase1')">Fase 1</button>
+    <button onclick="goTo('phase2')">Fase 2</button>
+    <button onclick="goTo('phase3')">Fase 3</button>
+    <button onclick="goTo('phase4')">Fase 4</button>
+  </div>
+  <div class="content">
+    <div class="timer-bar">
+      <span class="timer-label">⏱️ Fase 0</span>
+      <span class="timer-display" id="timer0">05:00</span>
+      <button class="timer-btn" onclick="toggleTimer(0, 5*60)">▶ Iniciar</button>
+    </div>
+
+    <h2 class="phase-title">🧠 Fase 0 — Recordamos y conectamos</h2>
+    <p class="phase-subtitle">¿Qué hicimos en las sesiones anteriores?</p>
+
+    <div class="connection-box">
+      <h3>📌 Nuestro camino hasta hoy</h3>
+      <p><strong>Sesión 11 — "Garabín y Zumbón":</strong> Jugasteis a ser la IA. Clasificabais personajes por un rasgo oculto entre muchos distractores. Descubristeis que si los datos de entrenamiento eran malos, el "modelo humano" fallaba.</p>
+      <p style="margin-top:8px"><strong>Sesión 12 — "Entrenamos un modelo":</strong> Usasteis Teachable Machine por primera vez. Cada grupo entrenó un clasificador de imágenes con la webcam: capturasteis fotos, creasteis categorías y visteis cómo el modelo aprendía a distinguirlas.</p>
+      <p style="margin-top:8px"><strong>Hoy — Sesión 13:</strong> Vais a poner a prueba ese modelo. ¿Es realmente bueno? ¿Podéis hacer que se equivoque? Y lo más importante: <strong>¿por qué se equivoca?</strong></p>
+    </div>
+
+    <div class="revealable" onclick="this.classList.toggle('revealed')">
+      <div class="reveal-prompt">👆 Toca para ver la pregunta de hoy</div>
+      <div class="reveal-content">
+        <p style="font-size:1.2rem; font-weight:800; color:var(--dark-blue); text-align:center;">
+          🤔 ¿Creéis que vuestro modelo de la Sesión 12 es perfecto?<br>¿Podríais engañarlo?
+        </p>
+        <p style="text-align:center; margin-top:8px; color:var(--gray-500);">Levantad la mano si queréis responder. No resolvemos todavía: ¡lo vamos a comprobar!</p>
+      </div>
+    </div>
+
+    <div class="teacher-note">
+      <div class="tn-label">💡 Nota docente</div>
+      Si algún grupo perdió su modelo de S12, usa el modelo de respaldo que has preparado previamente con 3 categorías (bolígrafo, estuche, mano) entrenadas con datos deliberadamente desiguales.
+    </div>
+  </div>
+  <div class="bottom-nav">
+    <button onclick="goTo('home')">🏠 Inicio</button>
+    <span style="color:rgba(255,255,255,0.4); font-size:0.75rem;">Fase 0 de 4</span>
+    <button onclick="goTo('phase1')">Fase 1 →</button>
+  </div>
+  <div class="license-footer">© Luis Gómez Peñalver · IA en primarIA · CEIP San Fernando · CC BY-NC-SA 4.0</div>
+</div>
+
+<!-- ═══════════════ FASE 1 ═══════════════ -->
+<div class="screen" id="phase1">
+  <div class="top-bar">
+    <span class="brand">IA en primarIA</span>
+    <span class="session-badge">Sesión 13</span>
+  </div>
+  <div class="phase-tabs">
+    <button onclick="goTo('home')">🏠 Inicio</button>
+    <button onclick="goTo('phase0')">Fase 0</button>
+    <button class="active-tab">Fase 1</button>
+    <button onclick="goTo('phase2')">Fase 2</button>
+    <button onclick="goTo('phase3')">Fase 3</button>
+    <button onclick="goTo('phase4')">Fase 4</button>
+  </div>
+  <div class="alert-bar visible">✋ REGLA: Cuando un grupo está en la pizarra, el resto observa, anota en la ficha y NO grita la respuesta.</div>
+  <div class="content">
+    <div class="timer-bar">
+      <span class="timer-label">⏱️ Fase 1</span>
+      <span class="timer-display" id="timer1">12:00</span>
+      <button class="timer-btn" onclick="toggleTimer(1, 12*60)">▶ Iniciar</button>
+    </div>
+
+    <h2 class="phase-title">🖥️ Fase 1 — El juicio al modelo</h2>
+    <p class="phase-subtitle">Cada grupo sale a la pizarra interactiva a intentar que el modelo falle</p>
+
+    <div class="card card-blue">
+      <h3 style="color:var(--dark-blue); margin-bottom:8px;">📋 ¿Cómo funciona?</h3>
+      <ol class="step-list">
+        <li>El profe proyecta en la pizarra el modelo que entrenasteis en la Sesión 12 (o el modelo de ejemplo).</li>
+        <li>Un grupo sale a la pizarra. Tiene <strong>2-3 minutos</strong> para intentar que el modelo se equivoque.</li>
+        <li>El grupo puede cambiar cosas: el fondo, la distancia, tapar el objeto, usar diferente luz, mostrar algo que no fue entrenado...</li>
+        <li>El resto de la clase <strong>observa y anota en la ficha</strong> qué ha hecho el grupo y si el modelo ha acertado o fallado.</li>
+        <li>Al terminar, el profe pregunta al grupo: <em>"¿Por qué creéis que ha fallado (o acertado)?"</em></li>
+        <li>Siguiente grupo. ¡Turno rotatorio!</li>
+      </ol>
+    </div>
+
+    <div class="revealable" onclick="this.classList.toggle('revealed')">
+      <div class="reveal-prompt">💡 Toca para ver ideas de cómo engañar al modelo</div>
+      <div class="reveal-content">
+        <div class="grid-2">
+          <div class="card" style="margin:0;">
+            <p><span class="emoji-inline">🎨</span> <strong>Cambiar el fondo:</strong> pon un folio de color detrás del objeto.</p>
+          </div>
+          <div class="card" style="margin:0;">
+            <p><span class="emoji-inline">📏</span> <strong>Alejar o acercar:</strong> mueve el objeto lejos o muy cerca de la cámara.</p>
+          </div>
+          <div class="card" style="margin:0;">
+            <p><span class="emoji-inline">🫣</span> <strong>Tapar parte:</strong> cubre la mitad del objeto con la mano.</p>
+          </div>
+          <div class="card" style="margin:0;">
+            <p><span class="emoji-inline">🆕</span> <strong>Objeto nuevo:</strong> muestra algo que el modelo nunca ha visto.</p>
+          </div>
+          <div class="card" style="margin:0;">
+            <p><span class="emoji-inline">💡</span> <strong>Cambiar la luz:</strong> tapa la ventana o apaga la luz del aula.</p>
+          </div>
+          <div class="card" style="margin:0;">
+            <p><span class="emoji-inline">🔄</span> <strong>Objeto parecido:</strong> un objeto similar pero no idéntico al entrenado.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="teacher-note">
+      <div class="tn-label">💡 Nota docente</div>
+      Observa si el alumnado empieza a conectar errores con la calidad de los datos de entrenamiento (idea de S11) o si aún atribuye los fallos a "la máquina es tonta". Ambas respuestas son útiles para la Fase 3.
+    </div>
+  </div>
+  <div class="bottom-nav">
+    <button onclick="goTo('phase0')">← Fase 0</button>
+    <span style="color:rgba(255,255,255,0.4); font-size:0.75rem;">Fase 1 de 4</span>
+    <button onclick="goTo('phase2')">Fase 2 →</button>
+  </div>
+  <div class="license-footer">© Luis Gómez Peñalver · IA en primarIA · CEIP San Fernando · CC BY-NC-SA 4.0</div>
+</div>
+
+<!-- ═══════════════ FASE 2 ═══════════════ -->
+<div class="screen" id="phase2">
+  <div class="top-bar">
+    <span class="brand">IA en primarIA</span>
+    <span class="session-badge">Sesión 13</span>
+  </div>
+  <div class="phase-tabs">
+    <button onclick="goTo('home')">🏠 Inicio</button>
+    <button onclick="goTo('phase0')">Fase 0</button>
+    <button onclick="goTo('phase1')">Fase 1</button>
+    <button class="active-tab">Fase 2</button>
+    <button onclick="goTo('phase3')">Fase 3</button>
+    <button onclick="goTo('phase4')">Fase 4</button>
+  </div>
+  <div class="alert-bar visible">🔒 PRIVACIDAD: Teachable Machine NO sube fotos a internet. Todo se queda en vuestro navegador. NO fotografiéis caras: solo objetos.</div>
+  <div class="content">
+    <div class="timer-bar">
+      <span class="timer-label">⏱️ Fase 2</span>
+      <span class="timer-display" id="timer2">18:00</span>
+      <button class="timer-btn" onclick="toggleTimer(2, 18*60)">▶ Iniciar</button>
+    </div>
+
+    <h2 class="phase-title">💻 Fase 2 — Laboratorio de errores</h2>
+    <p class="phase-subtitle">En pequeño grupo, con vuestros portátiles. ¡Ahora investigáis vosotros!</p>
+
+    <div class="card card-amber">
+      <h3 style="color:var(--dark-blue); margin-bottom:8px;">🧪 Vuestra misión</h3>
+      <p style="font-size:1.05rem; line-height:1.6;">Abrid vuestro modelo de Teachable Machine en el portátil. Tenéis que hacer <strong>al menos 6 pruebas</strong>, cambiando una cosa cada vez. Después de cada prueba, anotad el resultado en la <strong>Ficha de diagnóstico</strong> marcando las casillas.</p>
+    </div>
+
+    <div class="card card-blue">
+      <h3 style="color:var(--dark-blue); margin-bottom:12px;">📝 Paso a paso</h3>
+      <ol class="step-list">
+        <li>Abrid el navegador Chrome en el portátil e id a <strong>teachablemachine.withgoogle.com</strong></li>
+        <li>Cargad vuestro modelo guardado de la Sesión 12 (si no lo tenéis, el profe os da el modelo de ejemplo).</li>
+        <li>Activad la cámara en la sección de "Vista previa" para probar el modelo en tiempo real.</li>
+        <li>Haced la <strong>Prueba 1:</strong> mostrad el mismo objeto que entrenasteis pero con un fondo diferente (poned un folio de color detrás). Anotad en la ficha.</li>
+        <li>Haced la <strong>Prueba 2:</strong> el mismo objeto pero más lejos o más cerca de lo normal. Anotad.</li>
+        <li>Haced la <strong>Prueba 3:</strong> tapad la mitad del objeto con la mano. Anotad.</li>
+        <li>Haced la <strong>Prueba 4:</strong> mostrad un objeto que NO entrenasteis (algo que el modelo nunca ha visto). Anotad.</li>
+        <li>Haced la <strong>Prueba 5:</strong> cambiad la iluminación (tapad la ventana con un cuaderno, por ejemplo). Anotad.</li>
+        <li>Haced la <strong>Prueba 6:</strong> mostrad un objeto parecido pero no idéntico al que entrenasteis. Anotad.</li>
+        <li>Cuando terminéis las 6 pruebas, completad la parte de abajo de la ficha: <strong>"¿Por qué se ha equivocado?"</strong> Marcad las casillas que correspondan.</li>
+      </ol>
+    </div>
+
+    <div class="revealable" onclick="this.classList.toggle('revealed')">
+      <div class="reveal-prompt">🎬 Toca para ver el vídeo de apoyo sobre Teachable Machine</div>
+      <div class="reveal-content">
+        <p style="margin-bottom:10px;">Este vídeo corto de Google muestra cómo funciona el ciclo: reunir datos → entrenar → probar → mejorar. Es el mismo proceso que estáis haciendo hoy.</p>
+        <a href="https://www.youtube.com/watch?v=T2qQGqZxkD0" target="_blank" class="yt-btn">▶ Ver vídeo: Teachable Machine 2.0 (1:32 min)</a>
+      </div>
+    </div>
+
+    <div class="teacher-note">
+      <div class="tn-label">💡 Nota docente</div>
+      Circula entre los grupos. Las preguntas más productivas: "¿Qué pasa si...?" y "¿Os recuerda a algo de Garabín y Zumbón?". El objetivo es que conecten la simulación desenchufada de S11 con la experiencia real de hoy.
+    </div>
+  </div>
+  <div class="bottom-nav">
+    <button onclick="goTo('phase1')">← Fase 1</button>
+    <span style="color:rgba(255,255,255,0.4); font-size:0.75rem;">Fase 2 de 4</span>
+    <button onclick="goTo('phase3')">Fase 3 →</button>
+  </div>
+  <div class="license-footer">© Luis Gómez Peñalver · IA en primarIA · CEIP San Fernando · CC BY-NC-SA 4.0</div>
+</div>
+
+<!-- ═══════════════ FASE 3 ═══════════════ -->
+<div class="screen" id="phase3">
+  <div class="top-bar">
+    <span class="brand">IA en primarIA</span>
+    <span class="session-badge">Sesión 13</span>
+  </div>
+  <div class="phase-tabs">
+    <button onclick="goTo('home')">🏠 Inicio</button>
+    <button onclick="goTo('phase0')">Fase 0</button>
+    <button onclick="goTo('phase1')">Fase 1</button>
+    <button onclick="goTo('phase2')">Fase 2</button>
+    <button class="active-tab">Fase 3</button>
+    <button onclick="goTo('phase4')">Fase 4</button>
+  </div>
+  <div class="content">
+    <div class="timer-bar">
+      <span class="timer-label">⏱️ Fase 3</span>
+      <span class="timer-display" id="timer3">10:00</span>
+      <button class="timer-btn" onclick="toggleTimer(3, 10*60)">▶ Iniciar</button>
+    </div>
+
+    <h2 class="phase-title">🧩 Fase 3 — ¿Por qué se equivoca el modelo?</h2>
+    <p class="phase-subtitle">Ponemos en común lo que hemos descubierto y aprendemos las 4 causas principales</p>
+
+    <div class="card card-amber">
+      <h3 style="color:var(--dark-blue); margin-bottom:8px;">🗣️ Puesta en común</h3>
+      <p>Cada grupo comparte con la clase: <strong>¿Cuál ha sido el error más frecuente que habéis encontrado? ¿Qué ha hecho que el modelo falle más?</strong></p>
+      <p style="margin-top:8px; color:var(--gray-500);">El profe recoge las respuestas en la pizarra.</p>
+    </div>
+
+    <h3 style="color:var(--dark-blue); margin:16px 0 8px; font-family:'Baloo 2',cursive; font-size:1.2rem;">
+      🔎 Las 4 causas principales de error — Toca cada tarjeta para descubrir
+    </h3>
+
+    <div class="cause-grid">
+      <div class="cause-card" style="background:#fef3c7;" onclick="this.classList.toggle('revealed-cause')">
+        <span class="cause-num">1</span>
+        <span class="cause-title">Pocas fotos de entrenamiento</span>
+        <div class="cause-desc">
+          <p>Si le diste al modelo solo 10 fotos de un bolígrafo, no tiene suficientes ejemplos para aprender bien. Es como si estudiaras un tema leyendo solo un párrafo: te faltaría información.</p>
+          <p style="margin-top:6px; color:var(--amber-dark);"><strong>📌 Conexión con S11:</strong> En Garabín y Zumbón, si el entrenador solo enseñaba 2 o 3 personajes, el modelo no aprendía bien el rasgo oculto.</p>
+        </div>
+      </div>
+      <div class="cause-card" style="background:#e0f2fe;" onclick="this.classList.toggle('revealed-cause')">
+        <span class="cause-num">2</span>
+        <span class="cause-title">Fotos muy parecidas entre sí</span>
+        <div class="cause-desc">
+          <p>Si todas las fotos del bolígrafo son con el mismo fondo, la misma luz y el mismo ángulo, el modelo aprende a reconocer <em>ese fondo</em>, no el bolígrafo. Cuando cambias el fondo, ¡falla!</p>
+          <p style="margin-top:6px; color:var(--amber-dark);"><strong>📌 Piénsalo así:</strong> Si solo estudias la misma página del libro 100 veces, en el examen no sabrás responder preguntas diferentes.</p>
+        </div>
+      </div>
+      <div class="cause-card" style="background:#fce7f3;" onclick="this.classList.toggle('revealed-cause')">
+        <span class="cause-num">3</span>
+        <span class="cause-title">Categorías demasiado parecidas</span>
+        <div class="cause-desc">
+          <p>Si entrenaste el modelo con "bolígrafo azul" y "bolígrafo negro", los objetos se parecen tanto que el modelo los confunde. Es como intentar distinguir a dos gemelos idénticos cuando los acabas de conocer.</p>
+        </div>
+      </div>
+      <div class="cause-card" style="background:#ecfccb;" onclick="this.classList.toggle('revealed-cause')">
+        <span class="cause-num">4</span>
+        <span class="cause-title">Algo que el modelo nunca ha visto</span>
+        <div class="cause-desc">
+          <p>Si le muestras un estuche pero solo entrenaste "bolígrafo" y "mano", el modelo no tiene categoría para el estuche. Tiene que elegir una de las que conoce, y se equivoca seguro.</p>
+          <p style="margin-top:6px; color:var(--amber-dark);"><strong>📌 Es como preguntar en un examen algo que no entró en el tema.</strong> No puedes acertar si nunca lo has estudiado.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="revealable" onclick="this.classList.toggle('revealed')">
+      <div class="reveal-prompt">🤔 Toca para ver la gran pregunta (puente a la Sesión 14)</div>
+      <div class="reveal-content">
+        <p style="font-size:1.15rem; font-weight:800; color:var(--dark-blue); text-align:center; line-height:1.5;">
+          ¿Y qué pasa cuando los datos de entrenamiento no solo son pocos o malos...<br>sino que son <span style="color:var(--red);">injustos</span>?<br>¿Puede una IA ser injusta <em>sin querer serlo</em>?
+        </p>
+        <p style="text-align:center; margin-top:8px; color:var(--gray-500);">No respondemos hoy. En la Sesión 14 descubriremos qué es el <strong>sesgo algorítmico</strong>.</p>
+      </div>
+    </div>
+
+    <div class="teacher-note">
+      <div class="tn-label">💡 Nota docente</div>
+      Deja la pregunta abierta. El objetivo es generar expectación para S14: "El sesgo algorítmico: cuando los datos son injustos". El alumnado debe salir de esta sesión sabiendo que los errores de la IA tienen causas concretas y humanas.
+    </div>
+  </div>
+  <div class="bottom-nav">
+    <button onclick="goTo('phase2')">← Fase 2</button>
+    <span style="color:rgba(255,255,255,0.4); font-size:0.75rem;">Fase 3 de 4</span>
+    <button onclick="goTo('phase4')">Fase 4 →</button>
+  </div>
+  <div class="license-footer">© Luis Gómez Peñalver · IA en primarIA · CEIP San Fernando · CC BY-NC-SA 4.0</div>
+</div>
+
+<!-- ═══════════════ FASE 4 ═══════════════ -->
+<div class="screen" id="phase4">
+  <div class="top-bar">
+    <span class="brand">IA en primarIA</span>
+    <span class="session-badge">Sesión 13</span>
+  </div>
+  <div class="phase-tabs">
+    <button onclick="goTo('home')">🏠 Inicio</button>
+    <button onclick="goTo('phase0')">Fase 0</button>
+    <button onclick="goTo('phase1')">Fase 1</button>
+    <button onclick="goTo('phase2')">Fase 2</button>
+    <button onclick="goTo('phase3')">Fase 3</button>
+    <button class="active-tab">Fase 4</button>
+  </div>
+  <div class="content">
+    <div class="timer-bar">
+      <span class="timer-label">⏱️ Fase 4</span>
+      <span class="timer-display" id="timer4">05:00</span>
+      <button class="timer-btn" onclick="toggleTimer(4, 5*60)">▶ Iniciar</button>
+    </div>
+
+    <h2 class="phase-title">🎬 Fase 4 — Cierre y próxima sesión</h2>
+    <p class="phase-subtitle">¿Qué hemos aprendido hoy? ¿Qué viene después?</p>
+
+    <div class="card card-green">
+      <h3 style="color:var(--dark-blue); margin-bottom:8px;">✅ Lo que hemos descubierto hoy</h3>
+      <p style="line-height:1.7; font-size:0.95rem;">
+        Hoy habéis comprobado que vuestro modelo de IA <strong>no es perfecto</strong> y que sus errores no son aleatorios: tienen causas concretas. Esas causas están en los <strong>datos de entrenamiento</strong>, no en la máquina. Si le damos pocos datos, datos poco variados o categorías ambiguas, el modelo se equivoca. Y si no le enseñamos algo, no puede reconocerlo.
+      </p>
+      <p style="margin-top:8px; font-weight:700; color:var(--blue);">
+        🔑 Idea para recordar: La IA no piensa. Aprende de lo que le damos. Si le damos mal, aprende mal.
+      </p>
+    </div>
+
+    <div class="bridge-box">
+      <h3>🔮 Próxima sesión: S14 — "El sesgo algorítmico: cuando los datos son injustos"</h3>
+      <p style="line-height:1.6; font-size:0.95rem;">
+        En la próxima sesión vamos a descubrir qué pasa cuando los datos de entrenamiento de una IA no representan a todas las personas por igual. Veremos casos reales de IA que cometieron errores graves porque los datos con los que fueron entrenadas eran injustos. Se llama <strong>sesgo algorítmico</strong>, y tiene consecuencias reales en la vida de las personas.
+      </p>
+    </div>
+
+    <div class="movie-card">
+      <h3>🎬 Película recomendada: Del revés (Inside Out)</h3>
+      <p><strong>Pixar, 2015 · Apta para todos los públicos</strong></p>
+      <p style="margin-top:8px;">Riley tiene 11 años y se muda a una nueva ciudad. Dentro de su cabeza, cinco emociones —Alegría, Tristeza, Asco, Miedo e Ira— intentan clasificar cada experiencia que vive. Pero a veces clasifican mal: una situación que parece triste resulta ser necesaria, y una que parece alegre esconde algo más complejo. El sistema de clasificación de Riley no es perfecto, igual que vuestro modelo de Teachable Machine.</p>
+      <p style="margin-top:12px; padding:12px; background:rgba(255,255,255,0.1); border-radius:10px; font-weight:700;">
+        🤔 Pregunta para pensar: ¿En qué se parece el sistema de emociones de Riley a un clasificador de imágenes? ¿Qué pasa cuando las emociones "clasifican mal" una experiencia?
+      </p>
+    </div>
+
+    <div class="teacher-note">
+      <div class="tn-label">💡 Nota docente</div>
+      La película puede recomendarse como actividad opcional para casa. La pregunta de reflexión puede retomarse brevemente al inicio de S14 como conexión con el tema del sesgo.
+    </div>
+  </div>
+  <div class="bottom-nav">
+    <button onclick="goTo('phase3')">← Fase 3</button>
+    <span style="color:rgba(255,255,255,0.4); font-size:0.75rem;">Fase 4 de 4</span>
+    <button onclick="goTo('home')">🏠 Inicio</button>
+  </div>
+  <div class="license-footer">
+    © Luis Gómez Peñalver · CEIP San Fernando, Fuente del Rey, Dos Hermanas (Sevilla) · 2026 · Proyecto IA en primarIA · CC BY-NC-SA 4.0
+  </div>
+</div>
+
+<script>
+// ── NAVIGATION ──
+function goTo(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ── TIMERS ──
+const timers = {};
+function toggleTimer(idx, totalSecs) {
+  const display = document.getElementById('timer' + idx);
+  const btn = display.parentElement.querySelector('.timer-btn');
+
+  if (timers[idx] && timers[idx].running) {
+    clearInterval(timers[idx].interval);
+    timers[idx].running = false;
+    btn.textContent = '▶ Reanudar';
+    return;
+  }
+
+  if (!timers[idx] || timers[idx].remaining <= 0) {
+    timers[idx] = { remaining: totalSecs, running: false };
+  }
+
+  timers[idx].running = true;
+  btn.textContent = '⏸ Pausar';
+
+  timers[idx].interval = setInterval(() => {
+    timers[idx].remaining--;
+    const m = Math.floor(timers[idx].remaining / 60);
+    const s = timers[idx].remaining % 60;
+    display.textContent = String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+
+    display.className = 'timer-display';
+    if (timers[idx].remaining <= 60) display.classList.add('danger');
+    else if (timers[idx].remaining <= 120) display.classList.add('warning');
+
+    if (timers[idx].remaining <= 0) {
+      clearInterval(timers[idx].interval);
+      timers[idx].running = false;
+      display.textContent = '00:00';
+      btn.textContent = '🔄 Reiniciar';
+      timers[idx].remaining = 0;
+    }
+  }, 1000);
+}
+</script>
+</body>
+</html>
